@@ -1,210 +1,63 @@
 import streamlit as st
-import time
+import pandas as pd
 import random
 
 st.set_page_config(page_title="RPG Incremental", layout="wide")
 
-# ======================
-# 저장 데이터
-# ======================
+st.markdown("""
+<style>
+.stApp {background: #0b1220;}
+.card {
+    background:#172033;
+    padding:15px;
+    border-radius:15px;
+    border:1px solid #334155;
+    color:white;
+}
+.legendary {color:orange;font-weight:bold;}
+.epic {color:violet;font-weight:bold;}
+.rare {color:dodgerblue;font-weight:bold;}
+.uncommon {color:limegreen;font-weight:bold;}
+.common {color:silver;font-weight:bold;}
+</style>
+""", unsafe_allow_html=True)
 
 if "gold" not in st.session_state:
-    st.session_state.gold = 0
-    st.session_state.level = 1
-    st.session_state.exp = 0
-    st.session_state.attack = 5
-    st.session_state.auto_gold = 0
-    st.session_state.prestige = 0
-    st.session_state.souls = 0
-    st.session_state.enemy_hp = 20
-    st.session_state.enemy_max_hp = 20
-
-# ======================
-# 자동 생산
-# ======================
-
-now = time.time()
-
-if "last_tick" not in st.session_state:
-    st.session_state.last_tick = now
-
-elapsed = now - st.session_state.last_tick
-
-if elapsed >= 1:
-    st.session_state.gold += int(
-        st.session_state.auto_gold * elapsed
-    )
-    st.session_state.last_tick = now
-
-# ======================
-# 레벨업
-# ======================
-
-need_exp = st.session_state.level * 20
-
-while st.session_state.exp >= need_exp:
-    st.session_state.exp -= need_exp
-    st.session_state.level += 1
-    st.session_state.attack += 2
-    need_exp = st.session_state.level * 20
-
-# ======================
-# 화면
-# ======================
+    st.session_state.gold = 1000
+    st.session_state.gems = 25
+    st.session_state.level = 5
 
 st.title("⚔️ RPG Incremental")
 
-col1, col2, col3 = st.columns(3)
+c1,c2,c3 = st.columns(3)
+c1.metric("💰 Gold", f"{st.session_state.gold:,}")
+c2.metric("💎 Gems", st.session_state.gems)
+c3.metric("⭐ Level", st.session_state.level)
 
-with col1:
-    st.metric("💰 Gold", f"{st.session_state.gold:,}")
+left, mid, right = st.columns([2,2,2])
 
-with col2:
-    st.metric("⭐ Level", st.session_state.level)
+with left:
+    st.subheader("👾 몬스터")
+    st.image("https://upload.wikimedia.org/wikipedia/commons/thumb/3/30/Blue_slime.svg/512px-Blue_slime.svg.png", width=200)
+    st.progress(70)
+    st.button("공격")
 
-with col3:
-    st.metric("⚔️ Attack", st.session_state.attack)
+with mid:
+    st.subheader("🎒 인벤토리")
+    items = [
+        ("전설 검","+12","legendary"),
+        ("영웅 갑옷","+8","epic"),
+        ("희귀 반지","+5","rare"),
+        ("고급 장화","+3","uncommon"),
+    ]
+    for n,s,r in items:
+        st.markdown(f"<div class='{r}'>{n} {s}</div>", unsafe_allow_html=True)
 
-st.progress(
-    st.session_state.exp /
-    (st.session_state.level * 20)
-)
+with right:
+    st.subheader("📈 성장 그래프")
+    df = pd.DataFrame({
+        "Gold":[100,120,180,260,400,700,1200,2000]
+    })
+    st.line_chart(df)
 
-st.write(
-    f"EXP : {st.session_state.exp}/{st.session_state.level*20}"
-)
-
-# ======================
-# 몬스터
-# ======================
-
-st.subheader("👾 Monster")
-
-hp_ratio = (
-    st.session_state.enemy_hp /
-    st.session_state.enemy_max_hp
-)
-
-st.progress(hp_ratio)
-
-st.write(
-    f"HP {st.session_state.enemy_hp}/{st.session_state.enemy_max_hp}"
-)
-
-if st.button("공격"):
-    dmg = st.session_state.attack
-
-    if random.random() < 0.1:
-        dmg *= 2
-        st.success("치명타!")
-
-    st.session_state.enemy_hp -= dmg
-
-    if st.session_state.enemy_hp <= 0:
-
-        reward = random.randint(10, 20)
-
-        st.session_state.gold += reward
-        st.session_state.exp += 10
-
-        st.success(
-            f"몬스터 처치! +{reward} Gold"
-        )
-
-        hp = 20 + st.session_state.level * 5
-
-        st.session_state.enemy_hp = hp
-        st.session_state.enemy_max_hp = hp
-
-        st.rerun()
-
-# ======================
-# 상점
-# ======================
-
-st.subheader("🏪 Shop")
-
-if st.button("공격력 업그레이드 (50 Gold)"):
-
-    if st.session_state.gold >= 50:
-        st.session_state.gold -= 50
-        st.session_state.attack += 5
-        st.rerun()
-
-if st.button("자동 골드 +1/s (100 Gold)"):
-
-    if st.session_state.gold >= 100:
-        st.session_state.gold -= 100
-        st.session_state.auto_gold += 1
-        st.rerun()
-
-st.write(
-    f"자동 골드 : {st.session_state.auto_gold}/초"
-)
-
-# ======================
-# 환생
-# ======================
-
-st.subheader("✨ Prestige")
-
-if st.session_state.gold >= 10000:
-
-    gain = int(
-        (st.session_state.gold / 10000) ** 0.5
-    )
-
-    st.write(
-        f"획득 영혼 : {gain}"
-    )
-
-    if st.button("환생"):
-
-        st.session_state.souls += gain
-
-        st.session_state.gold = 0
-        st.session_state.level = 1
-        st.session_state.exp = 0
-        st.session_state.attack = 5 + (
-            st.session_state.souls * 2
-        )
-
-        st.session_state.auto_gold = 0
-
-        st.rerun()
-
-st.write(
-    f"보유 영혼 : {st.session_state.souls}"
-)
-
-# ======================
-# 영혼 강화
-# ======================
-
-st.subheader("💎 Soul Shop")
-
-cost = 5
-
-if st.button(
-    f"영구 공격력 +10 ({cost} 영혼)"
-):
-
-    if st.session_state.souls >= cost:
-        st.session_state.souls -= cost
-        st.session_state.attack += 10
-        st.rerun()
-
-# ======================
-# 업적
-# ======================
-
-st.subheader("🏆 Achievement")
-
-if st.session_state.gold >= 100:
-    st.success("첫 100 Gold 달성")
-
-if st.session_state.level >= 10:
-    st.success("레벨 10 달성")
-
-if st.session_state.souls >= 10:
-    st.success("영혼 수집가")
+st.success("디자인 예제 파일입니다.")
